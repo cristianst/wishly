@@ -433,12 +433,6 @@ enabled = true
 [functions.public-wishlist]
 verify_jwt = false
 
-# Guests reserve without signing in; authorization is the secret they hold (hashed server-side).
-[functions.reservations]
-verify_jwt = false
-
-[functions.reservation-ownership]
-verify_jwt = false
 
 # Product import is for signed-in creators only. The function verifies the caller with the auth
 # server itself (works with both legacy and asymmetric JWT keys), so the gateway check is off.

@@ -12,11 +12,10 @@ import {
   sampleWishlist,
 } from '@/test/fakeWishlistRepository'
 import { renderRoutes } from '@/test/renderRoutes'
-import { createSecretStore } from '@/features/reservations/secrets'
 import type { PublicWishlistRepository } from './repository'
 
 const TOKEN = 'a'.repeat(64)
-const OTHER_SECRET = 'O'.repeat(43)
+const OTHER_USER = 'someone-else'
 const LIST = {
   title: 'Anna’s birthday',
   description: null,
@@ -37,7 +36,7 @@ function setupGuest(wrap?: (base: PublicWishlistRepository) => PublicWishlistRep
     undefined,
     createFakeWishlistRepository(),
     publicRepository,
-    { repository: backend.repository, secrets: createSecretStore() },
+    backend.repository,
   )
   return backend
 }
@@ -54,9 +53,9 @@ describe('quiet background refresh (guest page)', () => {
   it('picks up another guest’s reservation after 30 seconds, without remounting or loading states', async () => {
     const backend = setupGuest()
     const lamp = await screen.findByText('Lamp')
-    expect(screen.getAllByRole('button', { name: "I'll get this 🎁" })).toHaveLength(2)
+    expect(screen.getAllByRole('link', { name: 'Sign in to reserve' })).toHaveLength(2)
 
-    backend.holders.set('g1', OTHER_SECRET)
+    backend.holders.set('g1', OTHER_USER)
     await advance(LIVE_REFRESH_MS + 500)
 
     expect(await screen.findByRole('button', { name: 'Already reserved' })).toBeDisabled()
@@ -85,7 +84,7 @@ describe('quiet background refresh (guest page)', () => {
     await advance(LIVE_REFRESH_MS * 4)
     expect(backend.publicRepository.requests.length).toBe(initial)
 
-    backend.holders.set('g2', OTHER_SECRET)
+    backend.holders.set('g2', OTHER_USER)
     act(() => focusManager.setFocused(true))
     expect(await screen.findByRole('button', { name: 'Already reserved' })).toBeVisible()
   })
@@ -134,7 +133,7 @@ describe('quiet background refresh (guest page)', () => {
 })
 
 describe('quiet background refresh (owner editor)', () => {
-  it('updates reservation badges without disturbing a form being edited', async () => {
+  it('keeps the owner editor’s form intact through background refreshes', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     const repository = createFakeWishlistRepository({
       lists: [sampleWishlist()],
@@ -152,10 +151,9 @@ describe('quiet background refresh (owner editor)', () => {
     await user.clear(name)
     await user.type(name, 'Half-typed new na')
 
-    repository.reservedIds.add('g2')
     await advance(LIVE_REFRESH_MS + 500)
 
-    expect(await screen.findByText('Reserved by a guest')).toBeVisible()
+    expect(screen.queryByText('Reserved by a guest')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Gift name')).toHaveValue('Half-typed new na')
     expect(screen.getByLabelText('Gift name')).toHaveFocus()
   })

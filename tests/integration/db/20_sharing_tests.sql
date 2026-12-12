@@ -51,17 +51,17 @@ begin
   if jsonb_array_length(result -> 'items') <> 2 then perform tests.fail('expected two items'); end if;
 
   -- Only the whitelisted keys are present, at both levels.
-  if (select array_agg(k order by k) from jsonb_object_keys(result) k) <> array['description', 'items', 'title'] then
+  if (select array_agg(k order by k) from jsonb_object_keys(result) k) <> array['description', 'items', 'ownerView', 'title'] then
     perform tests.fail('unexpected top-level keys: ' || (select string_agg(k, ',') from jsonb_object_keys(result) k));
   end if;
   for item in select * from jsonb_array_elements(result -> 'items') loop
     if (select array_agg(k order by k) from jsonb_object_keys(item) k)
-       <> array['currency', 'description', 'id', 'imageUrl', 'price', 'productUrl', 'reserved', 'title'] then
+       <> array['currency', 'description', 'id', 'imageUrl', 'price', 'productUrl', 'reserved', 'reservedByViewer', 'title'] then
       perform tests.fail('unexpected item keys: ' || (select string_agg(k, ',') from jsonb_object_keys(item) k));
     end if;
   end loop;
 
-  if result::text like '%' || repeat('c', 64) || '%' or result::text like '%owner%' then
+  if result::text like '%' || repeat('c', 64) || '%' or result::text like '%owner_id%' then
     perform tests.fail('sensitive data leaked in public payload');
   end if;
   if (select (i ->> 'reserved')::boolean from jsonb_array_elements(result -> 'items') i where i ->> 'title' = 'Lamp') is not true then

@@ -69,8 +69,9 @@
       "UNKNOWN": "Algo ha salido mal. Inténtalo de nuevo.",
       "RATE_LIMITED": "Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.",
       "RESERVATION_CONFLICT": "Alguien ya ha reservado este regalo.",
-      "NOT_RESERVATION_OWNER": "Este regalo se reservó desde otro navegador o dispositivo, así que no se puede cancelar desde aquí.",
-      "INVALID_URL": "Introduce un enlace que empiece por http:// o https://. No se pueden importar direcciones privadas o internas."
+      "NOT_RESERVATION_OWNER": "Solo puedes cancelar tu propia reserva.",
+      "INVALID_URL": "Introduce un enlace que empiece por http:// o https://. No se pueden importar direcciones privadas o internas.",
+      "OWN_LIST": "No puedes reservar regalos en tu propia lista."
     }
   },
   "nav": {
@@ -150,8 +151,6 @@
     "cancelReservation": "Cancelar reserva",
     "reserving": "Reservando…",
     "cancelling": "Cancelando…",
-    "checking": "Comprobando…",
-    "reservedBadge": "Reservado por un invitado",
     "importDetails": "Importar detalles",
     "importing": "Importando…",
     "importHint": "Pega el enlace de un producto e importa su nombre, imagen y precio. Después puedes editarlo todo.",
@@ -183,7 +182,8 @@
     "alreadyReserved": "Ya reservado",
     "emptyTitle": "Aún no hay regalos",
     "emptyDescription": "Vuelve a mirar pronto.",
-    "storageWarning": "Tu navegador está bloqueando el almacenamiento local. Puedes reservar un regalo, pero quizá no puedas cancelarlo después de salir de esta página."
+    "ownListNote": "Esta es tu lista de deseos. No puedes reservar regalos en tu propia lista.",
+    "signInToReserve": "Inicia sesión para reservar"
   },
   "privacy": {
     "link": "Privacidad",
@@ -191,11 +191,11 @@
     "intro": "Wishly te permite crear listas de deseos y compartirlas con un enlace. Esta página explica qué datos trata el servicio y cómo funciona la aplicación actualmente.",
     "collect": {
       "title": "Qué guardamos",
-      "body": "Si creas listas de deseos, guardamos tu correo electrónico (de Google o de un enlace de acceso por correo) y las listas y regalos que añades: títulos, notas, enlaces de productos e imágenes, y precios. A los invitados que reservan un regalo no se les pide ningún dato personal. Para una reserva guardamos solo un hash irreversible de un código aleatorio creado en el navegador del invitado, de modo que nadie, ni siquiera el propietario de la lista, puede ver quién reservó un regalo."
+      "body": "Si creas listas de deseos, guardamos tu correo electrónico (de Google o de un enlace de acceso por correo) y las listas y regalos que añades: títulos, notas, enlaces de productos e imágenes, y precios. Si reservas un regalo, guardamos esa reserva en tu cuenta: el propietario de la lista nunca puede verla, pero tú sí puedes verla y cancelarla. Quienes solo miran una lista no tienen que dar ningún dato personal."
     },
     "browser": {
       "title": "Qué se queda en tu navegador",
-      "body": "Wishly usa el almacenamiento local de tu navegador, no cookies de seguimiento, para tu idioma, tu sesión, la página a la que volver tras iniciar sesión y los códigos aleatorios que te permiten cancelar tus propias reservas. Si borras estos datos en un dispositivo, ya no podrás cancelar las reservas hechas allí. No usamos analítica ni rastreadores publicitarios."
+      "body": "Wishly usa el almacenamiento local de tu navegador, no cookies de seguimiento, para tu idioma y para la página a la que volver tras iniciar sesión. La sesión de inicio la guarda la librería de acceso en ese mismo almacenamiento. No usamos analítica ni rastreadores publicitarios. Las reservas no se guardan en el navegador: pertenecen a tu cuenta, así que puedes cancelarlas desde cualquier dispositivo."
     },
     "providers": {
       "title": "Quién trata datos por nosotros",

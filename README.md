@@ -51,7 +51,7 @@ src/
   lib/             API errors, formatting, validation, polling, Supabase client
 supabase/
   migrations/      schema, RLS, sharing, reservations (version-controlled SQL)
-  functions/       public-wishlist · reservations · reservation-ownership · product-metadata
+  functions/       public-wishlist · product-metadata
   templates/       branded EN/ES/DE auth emails (need custom SMTP to take effect)
 tests/             database/RLS, Edge Function, security-header and CI-script tests
 .github/workflows/ ci · deploy
@@ -64,19 +64,16 @@ tests/             database/RLS, Edge Function, security-header and CI-script te
   locked-down SQL functions.
 - **Share links are capabilities.** 244 bits of randomness, hidden from search engines, never cached, and sent
   with `Referrer-Policy: no-referrer`. Creating a new link instantly invalidates the old one.
-- **Anonymous reservations.** The browser creates a random 256-bit secret and keeps it in `localStorage`; only
-  its SHA-256 hash is stored. `UNIQUE(item_id)` makes reserving race-free. "Reserved by you" is verified by the
-  server, never inferred from local storage.
+- **Reservations need an account.** Anyone can browse a shared list. Reserving or cancelling requires signing in, and
+  the database records the holder's user id. The list owner never sees reservation status; the server withholds it.
 - **Pages stay current** with a quiet 30-second refresh (no Realtime — see `docs/SETUP.md`).
 - **Product import is best-effort.** It reads schema.org / Open Graph data, is SSRF-hardened, never guesses prices,
   and does not pretend to be a browser. Shops that block automated requests (e.g. OTTO, adidas) fall back to manual entry.
 
 ### Known limitations (by design for the MVP)
 
-- **Reservations belong to a browser.** Clearing site data or switching device means the guest can no longer
-  cancel their reservation themselves (the list owner can still delete the gift). The app warns if storage is blocked.
 - One owner per list, one reservation per gift, no quantities, no price tracking, no collaboration.
-- Guests are anonymous: owners see _that_ a gift is reserved, never by whom.
+- Guests can browse without an account; reserving needs one. Owners never see reservation status, and cannot reserve their own gifts.
 - No self-service account deletion yet (the privacy page says so; contact the operator).
 - Imported prices are a snapshot, not live prices. Content you type is never machine-translated.
 

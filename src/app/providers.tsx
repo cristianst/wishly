@@ -4,9 +4,11 @@ import { I18nextProvider } from 'react-i18next'
 import { AuthProvider } from '@/features/auth/AuthProvider'
 import { createSupabaseAuthClient } from '@/features/auth/supabaseAuthClient'
 import type { AuthClient } from '@/features/auth/types'
-import { ReservationContext, type ReservationServices } from '@/features/reservations/context'
-import { createSupabaseReservationRepository } from '@/features/reservations/repository'
-import { createSecretStore } from '@/features/reservations/secrets'
+import { ReservationContext } from '@/features/reservations/context'
+import {
+  createSupabaseReservationRepository,
+  type ReservationRepository,
+} from '@/features/reservations/repository'
 import { ProductImporterContext } from '@/features/product-import/context'
 import { createSupabaseProductImporter } from '@/features/product-import/repository'
 import type { ProductImporter } from '@/features/product-import/repository'
@@ -29,11 +31,8 @@ const defaultPublicRepository: PublicWishlistRepository | null = supabase
   ? createSupabasePublicWishlistRepository(supabase.functions)
   : null
 
-const defaultReservations: ReservationServices | null = supabase
-  ? {
-      repository: createSupabaseReservationRepository(supabase.functions),
-      secrets: createSecretStore(),
-    }
+const defaultReservations: ReservationRepository | null = supabase
+  ? createSupabaseReservationRepository(supabase)
   : null
 
 const defaultImporter: ProductImporter | null = supabase
@@ -52,7 +51,7 @@ export function Providers({
   authClient?: AuthClient | null
   repository?: WishlistRepository | null
   publicRepository?: PublicWishlistRepository | null
-  reservations?: ReservationServices | null
+  reservations?: ReservationRepository | null
   importer?: ProductImporter | null
 }) {
   const [queryClient] = useState(

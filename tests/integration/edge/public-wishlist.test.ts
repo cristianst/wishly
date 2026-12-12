@@ -14,6 +14,7 @@ const WISHLIST = {
 function deps(overrides: Partial<PublicWishlistDeps> = {}): PublicWishlistDeps {
   return {
     getWishlist: vi.fn(async (token: string) => (token === TOKEN ? WISHLIST : null)),
+    viewerOf: vi.fn(async () => null),
     checkRateLimit: vi.fn(async () => true),
     ...overrides,
   }
@@ -133,5 +134,23 @@ describe('public-wishlist handler', () => {
     expect(response.status).toBe(500)
     expect(await response.text()).not.toContain(TOKEN)
     expect(JSON.stringify(log.mock.calls)).not.toContain(TOKEN)
+  })
+})
+
+describe('viewer-aware public read', () => {
+  it('passes the verified viewer to the database, or null for guests', async () => {
+    const guest = deps()
+    await handlePublicWishlist(post({ token: TOKEN }), guest)
+    expect(vi.mocked(guest.getWishlist).mock.calls[0]).toEqual([TOKEN, null])
+
+    const friend = deps({ viewerOf: vi.fn(async () => 'friend-user-id') })
+    await handlePublicWishlist(post({ token: TOKEN }), friend)
+    expect(vi.mocked(friend.getWishlist).mock.calls[0]).toEqual([TOKEN, 'friend-user-id'])
+  })
+
+  it('never reads the viewer from the body, only from the verified login', async () => {
+    const d = deps()
+    await handlePublicWishlist(post({ token: TOKEN, viewerId: 'forged-owner-id' }), d)
+    expect(vi.mocked(d.getWishlist).mock.calls[0]![1]).toBeNull()
   })
 })

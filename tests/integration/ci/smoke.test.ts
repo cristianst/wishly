@@ -30,10 +30,6 @@ function healthy(overrides: Record<string, () => Response> = {}): typeof fetch {
       }),
     'OPTIONS https://api.test/functions/v1/public-wishlist': () =>
       new Response(null, { status: 204 }),
-    'GET https://api.test/functions/v1/reservations': () => new Response('{}', { status: 405 }),
-    'POST https://api.test/functions/v1/reservations': () => new Response('{}', { status: 404 }),
-    'POST https://api.test/functions/v1/reservation-ownership': () =>
-      new Response('{"ownedItemIds":[]}', { status: 200 }),
     'POST https://api.test/functions/v1/product-metadata': () =>
       new Response('{}', { status: 401 }),
     ...overrides,
@@ -52,12 +48,12 @@ describe('smoke test script', () => {
   it('passes against a correctly behaving deployment', async () => {
     const results = await runChecks(config, healthy())
     expect(results.filter((r) => !r.ok)).toEqual([])
-    expect(results.length).toBe(9)
+    expect(results.length).toBe(6)
     expect(summarize(results).failed).toBe(0)
   })
 
   it('can run for the backend only, or the site only', async () => {
-    expect((await runChecks({ supabaseUrl: 'https://api.test' }, healthy())).length).toBe(6)
+    expect((await runChecks({ supabaseUrl: 'https://api.test' }, healthy())).length).toBe(3)
     expect((await runChecks({ siteUrl: 'https://site.test' }, healthy())).length).toBe(3)
   })
 
@@ -110,22 +106,10 @@ describe('smoke test script', () => {
       'public-wishlist: unknown',
     ],
     [
-      'a reservation endpoint that accepts GET',
-      'GET https://api.test/functions/v1/reservations',
-      () => new Response('{}', { status: 200 }),
-      'reservations: rejects',
-    ],
-    [
       'product import open to anonymous callers',
       'POST https://api.test/functions/v1/product-metadata',
       () => new Response('{"title":"x"}', { status: 200 }),
       'product-metadata',
-    ],
-    [
-      'a function that is down',
-      'POST https://api.test/functions/v1/reservation-ownership',
-      () => new Response('boom', { status: 500 }),
-      'reservation-ownership',
     ],
   ])('fails on %s', async (_name, route, response, expectedCheck) => {
     const results = await runChecks(config, healthy({ [route]: response }))

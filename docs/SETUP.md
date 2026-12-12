@@ -121,34 +121,39 @@ Notes:
 - The Edge Function entry file (`index.ts`) has not been run against a live project from here; the handler logic
   is covered by `npm test` and the SQL by `npm run test:db`.
 
-## Reservations (Phase 5)
+## Reservations (account-based, replaces the Phase 5 browser-secret design)
 
-Guests reserve gifts anonymously. A random 256-bit secret is created in the browser, saved in
-`localStorage` (`wishly:reservation:<item-id>`) **before** the request, and sent over HTTPS to the
-`reservations` Edge Function, which stores only its SHA-256 digest. `UNIQUE(item_id)` makes reserving atomic.
+Reserving a gift **requires a signed-in account** (Google, for now). Browsing a shared list stays open to everyone.
+Reservations are stored against the user's id in the database; nothing is kept in the browser. Owners never see
+reservation status: the server withholds it from the owner's own view, so it stays a surprise.
 
-1. **Apply the migration** `supabase/migrations/20261126140000_reservations.sql`.
-   If you applied earlier migrations by pasting SQL, mark them as applied first so the CLI does not re-run them:
-   `npx supabase migration repair --remote --status applied <version>` (see `npx supabase migration list --remote`).
-   Then `npx supabase db push --remote`.
-2. **Deploy both functions** (guests are not signed in, hence `--no-verify-jwt`; also set in `supabase/config.toml`):
+**Deliberate change to the plan:** §2.2 and §6 of the plan described anonymous reservations with a browser-held
+secret. That was replaced at the owner's request ("users need to register to reserve gifts"). The plan file itself is
+unchanged; treat this section as the current design.
+
+1. **Apply the migration** `supabase/migrations/20261212100000_account_reservations.sql` (`npx supabase db push --remote`).
+   It adds `reserve_gift`, `cancel_gift` and the viewer-aware `get_public_wishlist`, and drops the old secret-based
+   functions, including `get_reserved_item_ids` (which could have revealed status to owners).
+2. **Deploy `public-wishlist`** (it now verifies the viewer's login and passes it to the database):
+   `npx supabase functions deploy public-wishlist --no-verify-jwt`.
+3. **Remove the retired functions** from the project (the deploy does not delete them):
 
    ```bash
-   npx supabase functions deploy reservations --no-verify-jwt
-   npx supabase functions deploy reservation-ownership --no-verify-jwt
+   npx supabase functions delete reservations
+   npx supabase functions delete reservation-ownership
    ```
 
-   Redeploy `public-wishlist` too if you have not since this phase (it now reports `reserved` per gift).
-3. **Try it:** open a share link in two different browsers (or one normal and one private window).
-   Reserve a gift in the first; the second shows "Already reserved" (after a refresh until Phase 6 adds live updates).
+4. **Try it:** open a shared list signed out (it shows "Sign in to reserve"), sign in with Google, and reserve a gift.
+   Open the same list as the owner: it shows the note, and no reservation status anywhere.
 
-Limitations (by design, see the plan):
+Limits and trade-offs:
 
-- Cancelling is tied to the browser that reserved. Clearing site data or switching device means the reservation
-  cannot be cancelled by the guest; the list owner can still delete the gift.
-- If `localStorage` is blocked, the app warns and keeps the secret in memory for the current page only.
-- Rate limits: 30 reserve/cancel requests and 60 ownership checks per minute per hashed client address.
-- Owners see *that* a gift is reserved, never by whom.
+- Reserving goes straight from the browser to the database function. There is no per-IP rate limit for it; access is
+  restricted to signed-in accounts, so abuse is limited to accounts someone created.
+- A reservation made before this migration (legacy, with no user) still shows as taken, and no one can cancel it through
+  the app. Check for any such rows before launch: `select count(*) from public.reservations where user_id is null;`
+- The `reservations.claim_token_hash` column is kept, nullable, for existing rows. A later release drops it.
+- Legacy `reserve_item`, `cancel_reservation`, `reservation_ownership` and `get_reserved_item_ids` are removed.
 
 ## Keeping pages current (Phase 6)
 

@@ -38,7 +38,7 @@ describe('privacy page', () => {
     expect(
       await screen.findByText(/Self-service account deletion is not available yet/),
     ).toBeVisible()
-    expect(screen.getByText(/we store only a one-way hash/)).toBeVisible()
+    expect(screen.getByText(/the list owner can never see it/)).toBeVisible()
   })
 
   it('is translated', async () => {

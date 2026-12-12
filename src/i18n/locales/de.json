@@ -69,8 +69,9 @@
       "UNKNOWN": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
       "RATE_LIMITED": "Zu viele Anfragen. Bitte warte einen Moment und versuche es erneut.",
       "RESERVATION_CONFLICT": "Jemand hat dieses Geschenk bereits reserviert.",
-      "NOT_RESERVATION_OWNER": "Dieses Geschenk wurde in einem anderen Browser oder auf einem anderen Gerät reserviert und kann hier nicht aufgehoben werden.",
-      "INVALID_URL": "Gib einen Link ein, der mit http:// oder https:// beginnt. Private oder interne Adressen können nicht importiert werden."
+      "NOT_RESERVATION_OWNER": "Du kannst nur deine eigene Reservierung aufheben.",
+      "INVALID_URL": "Gib einen Link ein, der mit http:// oder https:// beginnt. Private oder interne Adressen können nicht importiert werden.",
+      "OWN_LIST": "Auf deiner eigenen Liste kannst du keine Geschenke reservieren."
     }
   },
   "nav": {
@@ -150,8 +151,6 @@
     "cancelReservation": "Reservierung aufheben",
     "reserving": "Wird reserviert…",
     "cancelling": "Wird aufgehoben…",
-    "checking": "Wird geprüft…",
-    "reservedBadge": "Von einem Gast reserviert",
     "importDetails": "Details importieren",
     "importing": "Wird importiert…",
     "importHint": "Füge einen Produktlink ein und importiere Name, Bild und Preis. Danach kannst du alles bearbeiten.",
@@ -183,7 +182,8 @@
     "alreadyReserved": "Bereits reserviert",
     "emptyTitle": "Noch keine Geschenke",
     "emptyDescription": "Schau bald wieder vorbei.",
-    "storageWarning": "Dein Browser blockiert den lokalen Speicher. Du kannst ein Geschenk trotzdem reservieren, aber möglicherweise nicht mehr aufheben, nachdem du diese Seite verlassen hast."
+    "ownListNote": "Das ist deine Wunschliste. Auf deiner eigenen Liste kannst du keine Geschenke reservieren.",
+    "signInToReserve": "Anmelden zum Reservieren"
   },
   "privacy": {
     "link": "Datenschutz",
@@ -191,11 +191,11 @@
     "intro": "Mit Wishly kannst du Wunschlisten erstellen und per Link teilen. Diese Seite erklärt, welche Daten der Dienst verarbeitet und wie die App derzeit funktioniert.",
     "collect": {
       "title": "Was wir speichern",
-      "body": "Wenn du Wunschlisten erstellst, speichern wir deine E-Mail-Adresse (von Google oder aus einem Anmeldelink per E-Mail) sowie die Wunschlisten und Geschenke, die du hinzufügst: Titel, Notizen, Produkt- und Bildlinks und Preise. Gäste, die ein Geschenk reservieren, werden nach keinen persönlichen Daten gefragt. Für eine Reservierung speichern wir nur einen Einweg-Hash eines zufälligen Codes, der im Browser des Gastes erzeugt wird. So kann niemand, auch nicht die Person, der die Liste gehört, sehen, wer ein Geschenk reserviert hat."
+      "body": "Wenn du Wunschlisten erstellst, speichern wir deine E-Mail-Adresse (von Google oder aus einem Anmeldelink per E-Mail) sowie die Wunschlisten und Geschenke, die du hinzufügst: Titel, Notizen, Produkt- und Bildlinks und Preise. Wenn du ein Geschenk reservierst, speichern wir die Reservierung für dein Konto: Die Person, der die Liste gehört, kann sie nie sehen, du aber schon, und du kannst sie aufheben. Gäste, die eine Liste nur ansehen, werden nach keinen persönlichen Daten gefragt."
     },
     "browser": {
       "title": "Was in deinem Browser bleibt",
-      "body": "Wishly nutzt den lokalen Speicher deines Browsers, keine Tracking-Cookies, für deine Sprachauswahl, deine Anmeldesitzung, die Seite, zu der du nach der Anmeldung zurückkehrst, und die zufälligen Codes, mit denen du deine eigenen Reservierungen aufheben kannst. Wenn du diese Daten auf einem Gerät löschst, kannst du dort vorgenommene Reservierungen nicht mehr aufheben. Wir verwenden keine Analyse- oder Werbe-Tracker."
+      "body": "Wishly nutzt den lokalen Speicher deines Browsers, keine Tracking-Cookies, für deine Sprachauswahl und die Seite, zu der du nach der Anmeldung zurückkehrst. Deine Anmeldesitzung legt die Anmeldebibliothek im selben Speicher ab. Wir verwenden keine Analyse- oder Werbe-Tracker. Reservierungen werden nicht im Browser gespeichert: Sie gehören zu deinem Konto, daher kannst du sie von jedem Gerät aus aufheben."
     },
     "providers": {
       "title": "Wer Daten für uns verarbeitet",

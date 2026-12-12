@@ -19,8 +19,6 @@ export interface CheckResult {
 type Fetch = typeof fetch
 
 const UNKNOWN_TOKEN = 'z'.repeat(64)
-const SOME_UUID = '3f2b8f4e-6a1c-4d2e-9b7a-1c2d3e4f5a6b'
-const SOME_SECRET = 'S'.repeat(43)
 
 async function get(fetchImpl: Fetch, url: string, init: RequestInit = {}) {
   return fetchImpl(url, { ...init, signal: AbortSignal.timeout(20_000), redirect: 'manual' })
@@ -114,37 +112,6 @@ export async function runChecks(
       await check('public-wishlist: CORS preflight is answered', async () => {
         const response = await get(fetchImpl, fn('public-wishlist'), { method: 'OPTIONS' })
         return expect(response.status === 204, `expected 204, got ${response.status}`)
-      }),
-      await check('reservations: rejects unsupported methods', async () => {
-        const response = await get(fetchImpl, fn('reservations'))
-        return expect(response.status === 405, `expected 405, got ${response.status}`)
-      }),
-      await check('reservations: unknown list cannot be reserved on', async () => {
-        const response = await get(
-          fetchImpl,
-          fn('reservations'),
-          jsonPost({
-            shareToken: UNKNOWN_TOKEN,
-            itemId: SOME_UUID,
-            reservationSecret: SOME_SECRET,
-          }),
-        )
-        return expect(response.status === 404, `expected 404, got ${response.status}`)
-      }),
-      await check('reservation-ownership: empty batch is answered without error', async () => {
-        const response = await get(
-          fetchImpl,
-          fn('reservation-ownership'),
-          jsonPost({ shareToken: UNKNOWN_TOKEN, proofs: [] }),
-        )
-        const body: unknown = await response.json().catch(() => null)
-        return (
-          expect(response.status === 200, `expected 200, got ${response.status}`) ??
-          expect(
-            JSON.stringify(body) === '{"ownedItemIds":[]}',
-            `unexpected body ${JSON.stringify(body)}`,
-          )
-        )
       }),
       await check('product-metadata: refuses callers who are not signed in', async () => {
         const response = await get(
