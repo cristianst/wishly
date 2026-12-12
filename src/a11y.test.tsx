@@ -1,7 +1,6 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n, { DEFAULT_LANGUAGE, setLanguage, type Language } from '@/i18n'
-import { createSecretStore } from '@/features/reservations/secrets'
 import { a11yViolations } from '@/test/a11y'
 import { createFakeAuthClient, TEST_SESSION } from '@/test/fakeAuthClient'
 import { createFakeProductImporter, importedShirt } from '@/test/fakeProductImporter'
@@ -120,7 +119,6 @@ describe.each(LANGUAGES)('accessibility (%s)', (language) => {
         }),
       ],
     })
-    repository.reservedIds.add('g2')
     renderRoutes(
       '/wishlists/list-a/edit',
       createFakeAuthClient(TEST_SESSION),
@@ -174,23 +172,22 @@ describe.each(LANGUAGES)('accessibility (%s)', (language) => {
         samplePublicGift({ id: 'g3', title: 'Plant', productUrl: null, price: null }),
       ],
     })
-    backend.holders.set('g2', 'O'.repeat(43))
-    const secrets = createSecretStore()
-    secrets.set('g3', 'M'.repeat(43))
-    backend.holders.set('g3', 'M'.repeat(43))
+    backend.holders.set('g2', 'someone-else')
+    backend.holders.set('g3', 'someone-else')
     renderRoutes(
       `/l/${TOKEN}`,
       createFakeAuthClient(null),
       undefined,
       createFakeWishlistRepository(),
       backend.publicRepository,
-      { repository: backend.repository, secrets },
+      backend.repository,
     )
     await screen.findByText('Lamp')
-    await waitFor(() =>
-      expect(
-        screen.getByText(/Reserved by you|Reservado por ti|Von dir reserviert/),
-      ).toBeInTheDocument(),
+    expect(
+      (await screen.findAllByRole('link', { name: /reserv|reservar|reservieren/i })).length,
+    ).toBeGreaterThan(0)
+    expect(screen.getAllByRole('button', { name: /reserved|reservado|reserviert/i })).toHaveLength(
+      2,
     )
     await expectAccessible()
   })

@@ -1,16 +1,18 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n, { DEFAULT_LANGUAGE } from '@/i18n'
-import { createFakeAuthClient } from '@/test/fakeAuthClient'
-import { createFakeReservationBackend } from '@/test/fakeReservationBackend'
+import { createFakeAuthClient, TEST_SESSION } from '@/test/fakeAuthClient'
+import {
+  createFakeReservationBackend,
+  type FakeReservationBackend,
+} from '@/test/fakeReservationBackend'
 import { samplePublicGift } from '@/test/fakePublicRepository'
 import { createFakeWishlistRepository } from '@/test/fakeWishlistRepository'
 import { renderRoutes } from '@/test/renderRoutes'
-import { createSecretStore, type SecretStore } from './secrets'
 import type { ReservationRepository } from './repository'
 
 const TOKEN = 'a'.repeat(64)
-const OTHER_SECRET = 'O'.repeat(43)
+const ME = TEST_SESSION.user.id
 const LIST = {
   title: 'Anna’s birthday',
   description: null,
@@ -19,73 +21,70 @@ const LIST = {
     samplePublicGift({ id: 'g2', title: 'Book', productUrl: null }),
   ],
 }
-const storedSecret = (itemId: string) => window.localStorage.getItem(`wishly:reservation:${itemId}`)
+const RESERVE = "I'll get this 🎁"
 
-function setup(
-  options: {
-    secrets?: SecretStore
-    repository?: (base: ReservationRepository) => ReservationRepository
-  } = {},
-) {
-  const backend = createFakeReservationBackend(TOKEN, LIST)
-  const secrets = options.secrets ?? createSecretStore()
-  const repository = options.repository?.(backend.repository) ?? backend.repository
-  const render = () =>
-    renderRoutes(
-      `/l/${TOKEN}`,
-      createFakeAuthClient(null),
-      undefined,
-      createFakeWishlistRepository(),
-      backend.publicRepository,
-      {
-        repository,
-        secrets,
-      },
-    )
-  return { backend, secrets, render, ...render() }
+interface SetupOptions {
+  signedIn?: boolean
+  holders?: Record<string, string>
+  wrap?: (base: ReservationRepository) => ReservationRepository
+}
+
+function setup({ signedIn = true, holders = {}, wrap }: SetupOptions = {}) {
+  const backend: FakeReservationBackend = createFakeReservationBackend(TOKEN, LIST, {
+    viewer: signedIn ? ME : null,
+  })
+  for (const [item, user] of Object.entries(holders)) backend.holders.set(item, user)
+  const reservations = wrap ? wrap(backend.repository) : backend.repository
+  renderRoutes(
+    `/l/${TOKEN}`,
+    createFakeAuthClient(signedIn ? TEST_SESSION : null),
+    undefined,
+    createFakeWishlistRepository(),
+    backend.publicRepository,
+    reservations,
+  )
+  return backend
 }
 
 afterEach(async () => {
   await i18n.changeLanguage(DEFAULT_LANGUAGE)
 })
 
-describe('reserving', () => {
-  it('offers every available gift to reserve', async () => {
-    setup()
-    expect(await screen.findAllByRole('button', { name: "I'll get this 🎁" })).toHaveLength(2)
+describe('reserving needs an account', () => {
+  it('lets a guest browse, but offers sign-in instead of reserve', async () => {
+    setup({ signedIn: false })
+    expect(await screen.findByText('Lamp')).toBeVisible()
+    expect(screen.queryByRole('button', { name: RESERVE })).not.toBeInTheDocument()
+    const links = screen.getAllByRole('link', { name: 'Sign in to reserve' })
+    expect(links).toHaveLength(2)
+    expect(links[0]).toHaveAttribute('href', '/login')
   })
 
-  it('stores the secret BEFORE sending the request, then confirms "Reserved by you"', async () => {
-    const user = userEvent.setup()
-    let storedAtRequestTime: string | null = null
-    let sentSecret = ''
-    const { backend } = setup({
-      repository: (base) => ({
-        ...base,
-        reserve: async (token, itemId, secret) => {
-          storedAtRequestTime = storedSecret(itemId)
-          sentSecret = secret
-          return base.reserve(token, itemId, secret)
-        },
-      }),
-    })
+  it('offers reserve to a signed-in friend', async () => {
+    setup()
+    expect(await screen.findAllByRole('button', { name: RESERVE })).toHaveLength(2)
+    expect(screen.queryByRole('link', { name: 'Sign in to reserve' })).not.toBeInTheDocument()
+  })
+})
 
-    await user.click((await screen.findAllByRole('button', { name: "I'll get this 🎁" }))[0]!)
+describe('a signed-in friend', () => {
+  it('reserves a gift, which is then theirs', async () => {
+    const user = userEvent.setup()
+    const backend = setup()
+    await user.click((await screen.findAllByRole('button', { name: RESERVE }))[0]!)
 
     expect(await screen.findByText('Reserved by you')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Cancel reservation' })).toBeVisible()
-    expect(storedAtRequestTime).toBe(sentSecret)
-    expect(sentSecret).toMatch(/^[A-Za-z0-9_-]{43}$/)
-    expect(backend.holders.get('g1')).toBe(sentSecret)
-    expect(storedSecret('g1')).toBe(sentSecret)
+    expect(backend.holders.get('g1')).toBe(ME)
+    expect(backend.calls).toEqual([{ method: 'reserve', itemId: 'g1', viewer: ME }])
   })
 
-  it('shows a disabled pending state and no success until the server answers', async () => {
+  it('shows a disabled pending state until the server answers', async () => {
     const user = userEvent.setup()
     let release: () => void = () => undefined
     const gate = new Promise<void>((resolve) => (release = resolve))
     setup({
-      repository: (base) => ({
+      wrap: (base) => ({
         ...base,
         reserve: async (...args) => {
           await gate
@@ -94,193 +93,71 @@ describe('reserving', () => {
       }),
     })
 
-    await user.click((await screen.findAllByRole('button', { name: "I'll get this 🎁" }))[0]!)
-    const pending = await screen.findByRole('button', { name: 'Reserving…' })
-    expect(pending).toBeDisabled()
+    await user.click((await screen.findAllByRole('button', { name: RESERVE }))[0]!)
+    expect(await screen.findByRole('button', { name: 'Reserving…' })).toBeDisabled()
     expect(screen.queryByText('Reserved by you')).not.toBeInTheDocument()
 
-    release()
+    await act(async () => release())
     expect(await screen.findByText('Reserved by you')).toBeVisible()
   })
 
-  it('still recognises the reservation after a page reload', async () => {
-    const user = userEvent.setup()
-    const { backend, secrets, unmount } = setup()
-    await user.click((await screen.findAllByRole('button', { name: "I'll get this 🎁" }))[0]!)
-    await screen.findByText('Reserved by you')
-    unmount()
-
-    renderRoutes(
-      `/l/${TOKEN}`,
-      createFakeAuthClient(null),
-      undefined,
-      createFakeWishlistRepository(),
-      backend.publicRepository,
-      {
-        repository: backend.repository,
-        secrets,
-      },
-    )
-    expect(await screen.findByText('Reserved by you')).toBeVisible()
-    expect(backend.calls.some((call) => call.method === 'getOwnedItemIds')).toBe(true)
-  })
-})
-
-describe('reservations held by someone else', () => {
-  it('shows "Already reserved" with no way to cancel', async () => {
-    const backend = createFakeReservationBackend(TOKEN, LIST)
-    backend.holders.set('g1', OTHER_SECRET)
-    renderRoutes(
-      `/l/${TOKEN}`,
-      createFakeAuthClient(null),
-      undefined,
-      createFakeWishlistRepository(),
-      backend.publicRepository,
-      {
-        repository: backend.repository,
-        secrets: createSecretStore(),
-      },
-    )
-
+  it('sees a gift held by someone else as taken, with no way to cancel it', async () => {
+    setup({ holders: { g1: 'someone-else' } })
     expect(await screen.findByRole('button', { name: 'Already reserved' })).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Cancel reservation' })).not.toBeInTheDocument()
     expect(screen.queryByText('Reserved by you')).not.toBeInTheDocument()
-    expect(backend.calls.filter((call) => call.method === 'getOwnedItemIds')).toHaveLength(0)
   })
 
-  it('does not trust a stale local secret: it is verified server-side, then discarded', async () => {
-    const backend = createFakeReservationBackend(TOKEN, LIST)
-    backend.holders.set('g1', OTHER_SECRET) // someone else holds it now
-    window.localStorage.setItem('wishly:reservation:g1', 'S'.repeat(43)) // our old, released secret
-    renderRoutes(
-      `/l/${TOKEN}`,
-      createFakeAuthClient(null),
-      undefined,
-      createFakeWishlistRepository(),
-      backend.publicRepository,
-      {
-        repository: backend.repository,
-        secrets: createSecretStore(),
-      },
-    )
-
-    expect(await screen.findByRole('button', { name: 'Already reserved' })).toBeDisabled()
-    expect(screen.queryByText('Reserved by you')).not.toBeInTheDocument()
-    await waitFor(() => expect(storedSecret('g1')).toBeNull())
-    expect(backend.calls.some((call) => call.method === 'getOwnedItemIds')).toBe(true)
-  })
-
-  it('reports a conflict when someone else got there first, and forgets the secret', async () => {
+  it('is told about a conflict when someone else got there first, and sees the new state', async () => {
     const user = userEvent.setup()
-    const { backend } = setup()
-    const reserveButtons = await screen.findAllByRole('button', { name: "I'll get this 🎁" })
-    backend.holders.set('g1', OTHER_SECRET) // taken after this page loaded
+    const backend = setup()
+    const buttons = await screen.findAllByRole('button', { name: RESERVE })
+    backend.holders.set('g1', 'someone-else') // taken after the page loaded
 
-    await user.click(reserveButtons[0]!)
+    await user.click(buttons[0]!)
 
     expect(await screen.findByText('Someone has already reserved this gift.')).toBeVisible()
-    expect(storedSecret('g1')).toBeNull()
     expect(await screen.findByRole('button', { name: 'Already reserved' })).toBeDisabled()
   })
-})
 
-describe('cancelling', () => {
-  it('releases the gift and forgets the secret', async () => {
+  it('cancels their own reservation, releasing the gift', async () => {
     const user = userEvent.setup()
-    const { backend } = setup()
-    await user.click((await screen.findAllByRole('button', { name: "I'll get this 🎁" }))[0]!)
+    const backend = setup({ holders: { g1: ME } })
     await user.click(await screen.findByRole('button', { name: 'Cancel reservation' }))
 
-    await waitFor(() =>
-      expect(screen.getAllByRole('button', { name: "I'll get this 🎁" })).toHaveLength(2),
-    )
-    expect(backend.holders.size).toBe(0)
-    expect(storedSecret('g1')).toBeNull()
+    await waitFor(() => expect(screen.getAllByRole('button', { name: RESERVE })).toHaveLength(2))
+    expect(backend.holders.has('g1')).toBe(false)
   })
 
-  it('explains when the reservation belongs to another browser', async () => {
+  it('is refused if the server says the reservation is not theirs', async () => {
     const user = userEvent.setup()
-    const { backend } = setup()
-    await user.click((await screen.findAllByRole('button', { name: "I'll get this 🎁" }))[0]!)
-    await screen.findByRole('button', { name: 'Cancel reservation' })
+    const backend = setup({ holders: { g1: ME } })
     backend.failNext('cancel', 'NOT_RESERVATION_OWNER')
-
-    await user.click(screen.getByRole('button', { name: 'Cancel reservation' }))
-    expect(await screen.findByText(/reserved from another browser or device/)).toBeVisible()
-  })
-})
-
-describe('unreliable networks', () => {
-  it('reconciles a lost response by asking the server, with no duplicate request', async () => {
-    const user = userEvent.setup()
-    const { backend } = setup()
-    const buttons = await screen.findAllByRole('button', { name: "I'll get this 🎁" })
-    backend.failNext('reserve', 'NETWORK', { applied: true }) // server reserved, reply was lost
-
-    await user.click(buttons[0]!)
-
-    expect(await screen.findByText('Reserved by you')).toBeVisible()
-    expect(screen.queryByText(/could not reach the server/)).not.toBeInTheDocument()
-    expect(backend.calls.filter((call) => call.method === 'reserve')).toHaveLength(1)
+    await user.click(await screen.findByRole('button', { name: 'Cancel reservation' }))
+    expect(await screen.findByText('You can only cancel your own reservation.')).toBeVisible()
   })
 
-  it('keeps the secret after an unconfirmed failure so a retry is idempotent', async () => {
+  it('keeps the gift available after a network failure, with a message', async () => {
     const user = userEvent.setup()
-    const { backend } = setup()
-    const buttons = await screen.findAllByRole('button', { name: "I'll get this 🎁" })
-    backend.failNext('reserve', 'NETWORK') // nothing reached the server
+    const backend = setup()
+    backend.failNext('reserve', 'NETWORK')
+    await user.click((await screen.findAllByRole('button', { name: RESERVE }))[0]!)
 
-    await user.click(buttons[0]!)
     expect(
       await screen.findByText(
         'We could not reach the server. Check your connection and try again.',
       ),
     ).toBeVisible()
-    expect(storedSecret('g1')).not.toBeNull()
-    expect(screen.queryByText('Reserved by you')).not.toBeInTheDocument()
-
-    await user.click((await screen.findAllByRole('button', { name: "I'll get this 🎁" }))[0]!)
-    expect(await screen.findByText('Reserved by you')).toBeVisible()
-    const reserveCalls = backend.calls.filter((call) => call.method === 'reserve')
-    expect(reserveCalls).toHaveLength(2)
-    expect(reserveCalls[1]!.secret).toBe(reserveCalls[0]!.secret)
-  })
-})
-
-describe('environment', () => {
-  it('warns when storage is blocked but still lets the guest reserve', async () => {
-    const user = userEvent.setup()
-    setup({
-      secrets: createSecretStore(() => {
-        throw new Error('blocked')
-      }),
-    })
-    expect(await screen.findByText(/blocking local storage/)).toBeVisible()
-    await user.click((await screen.findAllByRole('button', { name: "I'll get this 🎁" }))[0]!)
-    expect(await screen.findByText('Reserved by you')).toBeVisible()
+    expect(screen.getAllByRole('button', { name: RESERVE })).toHaveLength(2)
+    expect(backend.holders.has('g1')).toBe(false)
   })
 
-  it('is read-only when reservations are unavailable', async () => {
-    const backend = createFakeReservationBackend(TOKEN, LIST)
-    renderRoutes(
-      `/l/${TOKEN}`,
-      createFakeAuthClient(null),
-      undefined,
-      createFakeWishlistRepository(),
-      backend.publicRepository,
-      null,
-    )
-    expect(await screen.findByText('Lamp')).toBeVisible()
-    expect(screen.queryByRole('button', { name: "I'll get this 🎁" })).not.toBeInTheDocument()
-  })
-
-  it('translates the reservation controls', async () => {
+  it('translates the reserve controls', async () => {
     const user = userEvent.setup()
     setup()
     await user.selectOptions(await screen.findByRole('combobox', { name: 'Language' }), 'es')
     expect((await screen.findAllByRole('button', { name: 'Yo me encargo 🎁' })).length).toBe(2)
     await user.click(screen.getAllByRole('button', { name: 'Yo me encargo 🎁' })[0]!)
     expect(await screen.findByText('Reservado por ti')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Cancelar reserva' })).toBeVisible()
   })
 })

@@ -15,8 +15,6 @@ export interface FakeWishlistRepository extends WishlistRepository {
   failNext(method: keyof WishlistRepository, code: ApiError['code']): void
   /** Current share token per list id. */
   tokens: Record<string, string>
-  /** Gift ids the owner view should show as reserved. */
-  reservedIds: Set<string>
 }
 
 let counter = 0
@@ -31,7 +29,6 @@ export function createFakeWishlistRepository(
   const state = { lists: [...(seed.lists ?? [])], gifts: [...(seed.gifts ?? [])] }
   const failures = new Map<string, ApiError['code']>()
   const tokens: Record<string, string> = {}
-  const reservedIds = new Set<string>()
   const tokenFor = (id: string) => (tokens[id] ??= makeToken(id))
 
   const guard = (method: string) => {
@@ -62,7 +59,6 @@ export function createFakeWishlistRepository(
       return state.gifts
     },
     tokens,
-    reservedIds,
     failNext: (method, code) => void failures.set(method, code),
 
     async listWishlists() {
@@ -100,10 +96,6 @@ export function createFakeWishlistRepository(
       if (!state.lists.some((item) => item.id === id)) throw new ApiError('NOT_FOUND')
       state.lists = state.lists.filter((item) => item.id !== id)
       state.gifts = state.gifts.filter((gift) => gift.wishlist_id !== id)
-    },
-    async getReservedItemIds() {
-      guard('getReservedItemIds')
-      return [...reservedIds]
     },
     async rotateShareToken(id) {
       guard('rotateShareToken')

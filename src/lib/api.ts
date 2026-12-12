@@ -6,6 +6,7 @@ export type ApiErrorCode =
   | 'RESERVATION_CONFLICT'
   | 'NOT_RESERVATION_OWNER'
   | 'INVALID_URL'
+  | 'OWN_LIST'
   | 'NETWORK'
   | 'UNKNOWN'
 

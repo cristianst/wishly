@@ -1,4 +1,3 @@
-import { LIVE_REFRESH_MS } from '@/lib/polling'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/features/auth/useAuth'
 import type { GiftInput, WishlistInput } from './types'
@@ -115,15 +114,5 @@ export function useRotateShareToken(id: string) {
   return useMutation({
     mutationFn: () => repository.rotateShareToken(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: wishlistKey(id) }),
-  })
-}
-
-export function useReservedItemIds(wishlistId: string) {
-  const repository = useWishlistRepository()
-  return useQuery({
-    queryKey: ['wishlist-reservations', wishlistId],
-    queryFn: () => repository.getReservedItemIds(wishlistId),
-    // Only the reservation badges refresh; the list and gift forms are never touched.
-    refetchInterval: LIVE_REFRESH_MS,
   })
 }

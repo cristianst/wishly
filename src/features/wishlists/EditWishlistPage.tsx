@@ -13,7 +13,6 @@ import {
   useCreateGift,
   useDeleteGift,
   useDeleteWishlist,
-  useReservedItemIds,
   useUpdateGift,
   useUpdateWishlist,
   useWishlist,
@@ -39,7 +38,6 @@ export function EditWishlistPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
   const wishlist = useWishlist(id)
-  const reservedIds = new Set(useReservedItemIds(id).data ?? [])
   const updateWishlist = useUpdateWishlist(id)
   const deleteWishlist = useDeleteWishlist(id)
   const createGift = useCreateGift(id)
@@ -181,7 +179,6 @@ export function EditWishlistPage() {
                 <GiftCard
                   key={gift.id}
                   gift={gift}
-                  reserved={reservedIds.has(gift.id)}
                   onEdit={() => {
                     updateGift.reset()
                     setEditingId(gift.id)

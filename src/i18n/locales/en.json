@@ -69,8 +69,9 @@
       "UNKNOWN": "Something went wrong. Please try again.",
       "RATE_LIMITED": "Too many requests. Please wait a moment and try again.",
       "RESERVATION_CONFLICT": "Someone has already reserved this gift.",
-      "NOT_RESERVATION_OWNER": "This gift was reserved from another browser or device, so it can’t be cancelled here.",
-      "INVALID_URL": "Enter a link starting with http:// or https://. Private or internal addresses can’t be imported."
+      "NOT_RESERVATION_OWNER": "You can only cancel your own reservation.",
+      "INVALID_URL": "Enter a link starting with http:// or https://. Private or internal addresses can’t be imported.",
+      "OWN_LIST": "You can't reserve gifts on your own list."
     }
   },
   "nav": {
@@ -150,8 +151,6 @@
     "cancelReservation": "Cancel reservation",
     "reserving": "Reserving…",
     "cancelling": "Cancelling…",
-    "checking": "Checking…",
-    "reservedBadge": "Reserved by a guest",
     "importDetails": "Import details",
     "importing": "Importing…",
     "importHint": "Paste a product link and import its name, image and price. You can edit everything afterwards.",
@@ -183,7 +182,8 @@
     "alreadyReserved": "Already reserved",
     "emptyTitle": "No gifts here yet",
     "emptyDescription": "Check back soon.",
-    "storageWarning": "Your browser is blocking local storage. You can still reserve a gift, but you may not be able to cancel it after you leave this page."
+    "ownListNote": "This is your wishlist. You can't reserve gifts on your own list.",
+    "signInToReserve": "Sign in to reserve"
   },
   "privacy": {
     "link": "Privacy",
@@ -191,11 +191,11 @@
     "intro": "Wishly lets you create gift wishlists and share them with a link. This page explains what data the service handles and how the app works today.",
     "collect": {
       "title": "What we store",
-      "body": "If you create wishlists, we store your email address (from Google or an email sign-in link) and the wishlists and gifts you add: titles, notes, product and image links, and prices. Guests who reserve a gift are not asked for any personal data. For a reservation we store only a one-way hash of a random code created in the guest’s browser, so nobody, including the list owner, can see who reserved a gift."
+      "body": "If you create wishlists, we store your email address (from Google, or from an email sign-in link) and the wishlists and gifts you add: titles, notes, product and image links, and prices. If you reserve a gift, we store that reservation against your account, so the list owner can never see it, but you can see and cancel your own. Guests who only browse a list are not asked for any personal data."
     },
     "browser": {
       "title": "What stays in your browser",
-      "body": "Wishly uses your browser’s local storage, not tracking cookies, for your language choice, your sign-in session, the page to return to after signing in, and the random codes that let you cancel your own reservations. If you clear this data on a device, you can no longer cancel reservations made there. We do not use analytics or advertising trackers."
+      "body": "Wishly uses your browser's local storage, not tracking cookies, for your language choice and the page to return to after signing in. Your sign-in session is kept by the sign-in library in the same storage. We do not use analytics or advertising trackers. Reservations are not kept in your browser at all: they belong to your account, so you can cancel them from any device."
     },
     "providers": {
       "title": "Who processes data for us",

@@ -8,12 +8,10 @@ import { GiftThumbnail } from './GiftThumbnail'
 
 export function GiftCard({
   gift,
-  reserved = false,
   onEdit,
   onDelete,
 }: {
   gift: Gift
-  reserved?: boolean
   onEdit: () => void
   onDelete: () => void
 }) {
@@ -32,11 +30,6 @@ export function GiftCard({
         )}
         {gift.description && (
           <p className="line-clamp-2 wrap-anywhere text-sm text-muted">{gift.description}</p>
-        )}
-        {reserved && (
-          <p className="inline-block rounded-full bg-brand-soft px-3 py-1 text-xs font-medium text-brand">
-            {t('gift.reservedBadge')}
-          </p>
         )}
         {gift.product_url && (
           <a

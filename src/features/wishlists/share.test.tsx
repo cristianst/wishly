@@ -103,12 +103,11 @@ describe('share section', () => {
 })
 
 describe('owner view of reservations', () => {
-  it('flags reserved gifts without revealing who reserved them', async () => {
+  it('shows the list owner no reservation status at all', async () => {
     const repository = createFakeWishlistRepository({
       lists: [sampleWishlist()],
       gifts: [sampleGift(), sampleGift({ id: 'g2', title: 'Book' })],
     })
-    repository.reservedIds.add('g2')
     renderRoutes(
       '/wishlists/list-a/edit',
       createFakeAuthClient(TEST_SESSION),
@@ -116,7 +115,8 @@ describe('owner view of reservations', () => {
       repository,
     )
 
-    expect(await screen.findByText('Reserved by a guest')).toBeVisible()
-    expect(screen.getAllByText('Reserved by a guest')).toHaveLength(1)
+    expect(await screen.findByText('Book')).toBeVisible()
+    expect(screen.queryByText('Reserved by a guest')).not.toBeInTheDocument()
+    expect(screen.queryByText('Already reserved')).not.toBeInTheDocument()
   })
 })

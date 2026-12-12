@@ -21,8 +21,6 @@ export interface WishlistRepository {
   createWishlist(ownerId: string, input: WishlistInput): Promise<Wishlist>
   updateWishlist(id: string, input: WishlistInput): Promise<Wishlist>
   deleteWishlist(id: string): Promise<void>
-  /** Ids of this list's reserved gifts. Never reveals who reserved them. */
-  getReservedItemIds(wishlistId: string): Promise<string[]>
   /** Replaces the share link; the previous link stops working immediately. */
   rotateShareToken(id: string): Promise<string>
   createGift(wishlistId: string, input: GiftInput): Promise<Gift>
@@ -125,12 +123,6 @@ export function createSupabaseWishlistRepository(supabase: SupabaseClient): Wish
           // RLS hides other owners' rows, which then match nothing instead of erroring.
           if (!Array.isArray(data) || data.length === 0) throw new ApiError('NOT_FOUND')
         },
-      ),
-
-    getReservedItemIds: (wishlistId) =>
-      run(
-        () => supabase.rpc('get_reserved_item_ids', { p_wishlist_id: wishlistId }),
-        (data) => z.array(z.string()).parse(data),
       ),
 
     rotateShareToken: (id) =>

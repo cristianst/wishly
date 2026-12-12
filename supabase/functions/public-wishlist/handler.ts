@@ -5,14 +5,17 @@ export const RATE_LIMIT = { limit: 60, windowSeconds: 60 }
 
 export interface PublicWishlistDeps {
   /** Calls the locked-down database function; returns null for unknown/rotated tokens. */
-  getWishlist(token: string): Promise<unknown | null>
+  getWishlist(token: string, viewerId: string | null): Promise<unknown | null>
+  /** The verified user id behind the request's login, or null for guests and invalid logins. */
+  viewerOf(request: Request): Promise<string | null>
   /** Returns false once the caller is over the limit. */
   checkRateLimit(key: string, limit: number, windowSeconds: number): Promise<boolean>
   log?(message: string): void
 }
 
 /**
- * POST { token } -> 200 { wishlist } | 404 NOT_FOUND | 429 RATE_LIMITED.
+ * POST { token } (+ optional Authorization: Bearer <login>) -> 200 { wishlist } | 404 NOT_FOUND | 429 RATE_LIMITED.
+ * The viewer is resolved server-side, so the database can hide reservation status from the list's owner.
  * The token travels in the body (not the URL) so it stays out of gateway access logs.
  * Unknown, rotated and malformed tokens are indistinguishable.
  */
@@ -36,7 +39,8 @@ export async function handlePublicWishlist(
     if (typeof token !== 'string' || !TOKEN_PATTERN.test(token))
       return errorResponse('NOT_FOUND', 404)
 
-    const wishlist = await deps.getWishlist(token)
+    const viewerId = await deps.viewerOf(request)
+    const wishlist = await deps.getWishlist(token, viewerId)
     if (wishlist === null || wishlist === undefined) return errorResponse('NOT_FOUND', 404)
     return json({ wishlist })
   } catch {

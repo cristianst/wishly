@@ -6,7 +6,8 @@ import { routes } from '@/app/router'
 import { AuthProvider } from '@/features/auth/AuthProvider'
 import { ProductImporterContext } from '@/features/product-import/context'
 import type { ProductImporter } from '@/features/product-import/repository'
-import { ReservationContext, type ReservationServices } from '@/features/reservations/context'
+import { ReservationContext } from '@/features/reservations/context'
+import type { ReservationRepository } from '@/features/reservations/repository'
 import type { PublicWishlistRepository } from '@/features/public/repository'
 import { PublicWishlistRepositoryContext } from '@/features/public/repositoryContext'
 import type { WishlistRepository } from '@/features/wishlists/repository'
@@ -21,7 +22,7 @@ export function renderRoutes(
   state?: { from?: string },
   repository: WishlistRepository = createFakeWishlistRepository(),
   publicRepository: PublicWishlistRepository | null = null,
-  reservations: ReservationServices | null = null,
+  reservations: ReservationRepository | null = null,
   importer: ProductImporter | null = null,
 ) {
   const { pathname, search } = new URL(path, 'http://localhost')

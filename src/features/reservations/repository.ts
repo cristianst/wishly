@@ -1,52 +1,81 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
-import { ApiError } from '@/lib/api'
-import { toFunctionApiError, type FunctionInvoker } from '@/lib/functions'
+import { ApiError, toApiError } from '@/lib/api'
 
-export interface OwnershipProof {
-  itemId: string
-  secret: string
-}
+export type ReserveOutcome = 'created' | 'already_yours'
+export type CancelOutcome = 'cancelled' | 'none'
 
-/** Anonymous reservation calls. Authorization is the secret the browser holds. */
+/** Reserving and cancelling need a signed-in account; the database decides who holds a gift. */
 export interface ReservationRepository {
-  reserve(shareToken: string, itemId: string, secret: string): Promise<void>
-  cancel(shareToken: string, itemId: string, secret: string): Promise<void>
-  /** The item ids, among the supplied proofs, that the server confirms this browser holds. */
-  getOwnedItemIds(shareToken: string, proofs: OwnershipProof[]): Promise<string[]>
+  reserve(shareToken: string, itemId: string): Promise<ReserveOutcome>
+  cancel(shareToken: string, itemId: string): Promise<CancelOutcome>
 }
 
-const ownershipSchema = z.object({ ownedItemIds: z.array(z.string()) })
+/** Only the parts of the Supabase client the repository needs, so it is testable without a network. */
+export type RpcClient = Pick<SupabaseClient, 'rpc'>
 
-export function createSupabaseReservationRepository(
-  functions: FunctionInvoker,
-): ReservationRepository {
+const reserveResult = z.enum([
+  'created',
+  'already_yours',
+  'conflict',
+  'not_found',
+  'own_list',
+  'sign_in_required',
+])
+const cancelResult = z.enum(['cancelled', 'none', 'not_yours', 'not_found', 'sign_in_required'])
+
+/** Maps every database outcome to either success or a stable, localizable error code. */
+function reserveOutcome(result: z.infer<typeof reserveResult>): ReserveOutcome {
+  switch (result) {
+    case 'created':
+    case 'already_yours':
+      return result
+    case 'conflict':
+      throw new ApiError('RESERVATION_CONFLICT')
+    case 'not_found':
+      throw new ApiError('NOT_FOUND')
+    case 'own_list':
+      throw new ApiError('OWN_LIST')
+    case 'sign_in_required':
+      throw new ApiError('UNAUTHORIZED')
+  }
+}
+
+function cancelOutcome(result: z.infer<typeof cancelResult>): CancelOutcome {
+  switch (result) {
+    case 'cancelled':
+    case 'none':
+      return result
+    case 'not_yours':
+      throw new ApiError('NOT_RESERVATION_OWNER')
+    case 'not_found':
+      throw new ApiError('NOT_FOUND')
+    case 'sign_in_required':
+      throw new ApiError('UNAUTHORIZED')
+  }
+}
+
+export function createSupabaseReservationRepository(client: RpcClient): ReservationRepository {
   return {
-    async reserve(shareToken, itemId, secret) {
-      const { error } = await functions.invoke('reservations', {
-        method: 'POST',
-        body: { shareToken, itemId, reservationSecret: secret },
+    async reserve(shareToken, itemId) {
+      const { data, error } = await client.rpc('reserve_gift', {
+        p_token: shareToken,
+        p_item_id: itemId,
       })
-      if (error) throw toFunctionApiError(error)
-    },
-    async cancel(shareToken, itemId, secret) {
-      const { error } = await functions.invoke('reservations', {
-        method: 'DELETE',
-        body: { shareToken, itemId, reservationSecret: secret },
-      })
-      if (error) throw toFunctionApiError(error)
-    },
-    async getOwnedItemIds(shareToken, proofs) {
-      const { data, error } = await functions.invoke('reservation-ownership', {
-        method: 'POST',
-        body: {
-          shareToken,
-          proofs: proofs.map(({ itemId, secret }) => ({ itemId, reservationSecret: secret })),
-        },
-      })
-      if (error) throw toFunctionApiError(error)
-      const parsed = ownershipSchema.safeParse(data)
+      if (error) throw toApiError(error)
+      const parsed = reserveResult.safeParse(data)
       if (!parsed.success) throw new ApiError('UNKNOWN')
-      return parsed.data.ownedItemIds
+      return reserveOutcome(parsed.data)
+    },
+    async cancel(shareToken, itemId) {
+      const { data, error } = await client.rpc('cancel_gift', {
+        p_token: shareToken,
+        p_item_id: itemId,
+      })
+      if (error) throw toApiError(error)
+      const parsed = cancelResult.safeParse(data)
+      if (!parsed.success) throw new ApiError('UNKNOWN')
+      return cancelOutcome(parsed.data)
     },
   }
 }

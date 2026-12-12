@@ -2,11 +2,12 @@ import { useQuery } from '@tanstack/react-query'
 import { ExternalLink } from 'lucide-react'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/ui/states'
+import { useAuth } from '@/features/auth/useAuth'
 import { GiftThumbnail } from '@/features/gifts/GiftThumbnail'
-import { useReservations, type GiftReservationState } from '@/features/reservations/useReservations'
+import { type GiftReservationState, useReservations } from '@/features/reservations/useReservations'
 import { currentLanguage } from '@/i18n'
 import { ApiError, type ApiErrorCode } from '@/lib/api'
 import { formatCurrency } from '@/lib/formatting'
@@ -17,6 +18,8 @@ import type { PublicGift } from './types'
 
 function ReservationControl({
   state,
+  signedIn,
+  returnPath,
   pending,
   error,
   enabled,
@@ -24,6 +27,8 @@ function ReservationControl({
   onCancel,
 }: {
   state: GiftReservationState
+  signedIn: boolean
+  returnPath: string
   pending: 'reserving' | 'cancelling' | undefined
   error: ApiErrorCode | undefined
   enabled: boolean
@@ -56,22 +61,25 @@ function ReservationControl({
         </Button>
       </div>
     )
-  } else if (state === 'checking') {
-    control = (
-      <Button variant="soft" disabled aria-busy="true">
-        {t('gift.checking')}
-      </Button>
-    )
   } else if (state === 'taken') {
     control = (
       <Button variant="soft" disabled>
         {t('public.alreadyReserved')}
       </Button>
     )
-  } else if (enabled) {
+  } else if (!enabled) {
+    control = null
+  } else if (signedIn) {
     control = <Button onClick={onReserve}>{t('gift.reserve')}</Button>
   } else {
-    control = null
+    // Browsing is open to everyone; reserving needs an account. Return here after signing in.
+    control = (
+      <Button asChild>
+        <Link to="/login" state={{ from: returnPath }}>
+          {t('public.signInToReserve')}
+        </Link>
+      </Button>
+    )
   }
 
   return (
@@ -119,11 +127,16 @@ function PublicGiftCard({ gift, control }: { gift: PublicGift; control: React.Re
 export function PublicWishlistPage() {
   const { t, i18n } = useTranslation()
   useNoIndex()
+  const { status, session } = useAuth()
+  const { pathname } = useLocation()
   const { shareToken = '' } = useParams()
   const repository = usePublicWishlistRepository()
+  const signedIn = session !== null
 
   const query = useQuery({
-    queryKey: ['public-wishlist', shareToken],
+    // The viewer is part of the key: the server answers differently for the owner, and for each account.
+    queryKey: ['public-wishlist', shareToken, session?.user.id ?? 'guest'],
+    enabled: status === 'ready',
     queryFn: () => {
       if (!repository) throw new ApiError('UNKNOWN')
       return repository.getPublicWishlist(shareToken)
@@ -133,10 +146,11 @@ export function PublicWishlistPage() {
     refetchInterval: (current) => (isNotFoundError(current.state.error) ? false : LIVE_REFRESH_MS),
   })
 
-  const items = query.data?.items ?? EMPTY_ITEMS
-  const reservations = useReservations(shareToken, items)
+  const reservations = useReservations(shareToken)
+  const wishlist = query.data
+  const isOwner = wishlist?.ownerView === true
 
-  const title = query.data?.title
+  const title = wishlist?.title
   const language = i18n.language
   useEffect(() => {
     document.title = title ? t('meta.sharedTitle', { title }) : t('meta.notFoundTitle')
@@ -152,7 +166,7 @@ export function PublicWishlistPage() {
 
   // A failed background refresh must never replace a list the visitor is already looking at.
   // Only a missing/rotated link (or a failed first load) takes over the page.
-  if (query.error && (!query.data || isNotFoundError(query.error))) {
+  if (query.error && (!wishlist || isNotFoundError(query.error))) {
     if (isNotFoundError(query.error)) {
       return (
         <div className="mx-auto max-w-md space-y-4 pt-16 text-center">
@@ -176,8 +190,7 @@ export function PublicWishlistPage() {
     )
   }
 
-  if (!query.data) return null
-  const wishlist = query.data
+  if (!wishlist) return null
   return (
     <div className="space-y-6 pt-8">
       <div className="max-w-2xl space-y-2">
@@ -185,9 +198,9 @@ export function PublicWishlistPage() {
         {wishlist.description && <p className="wrap-anywhere text-muted">{wishlist.description}</p>}
       </div>
 
-      {reservations.storageWarning && (
-        <p role="alert" className="rounded-card bg-amber-50 p-4 text-sm text-amber-900">
-          {t('public.storageWarning')}
+      {isOwner && (
+        <p role="status" className="rounded-card bg-brand-soft p-4 text-sm text-brand">
+          {t('public.ownListNote')}
         </p>
       )}
 
@@ -204,14 +217,19 @@ export function PublicWishlistPage() {
               key={gift.id}
               gift={gift}
               control={
-                <ReservationControl
-                  state={reservations.stateOf(gift)}
-                  pending={reservations.pending[gift.id]}
-                  error={reservations.errors[gift.id]}
-                  enabled={reservations.enabled}
-                  onReserve={() => void reservations.reserve(gift.id)}
-                  onCancel={() => void reservations.cancel(gift.id)}
-                />
+                // The owner is never shown reservation status, so the owner gets no reservation control.
+                isOwner ? null : (
+                  <ReservationControl
+                    state={reservations.stateOf(gift)}
+                    signedIn={signedIn}
+                    returnPath={pathname}
+                    pending={reservations.pending[gift.id]}
+                    error={reservations.errors[gift.id]}
+                    enabled={reservations.enabled}
+                    onReserve={() => void reservations.reserve(gift.id)}
+                    onCancel={() => void reservations.cancel(gift.id)}
+                  />
+                )
               }
             />
           ))}
@@ -220,5 +238,3 @@ export function PublicWishlistPage() {
     </div>
   )
 }
-
-const EMPTY_ITEMS: PublicGift[] = []

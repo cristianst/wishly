@@ -17,12 +17,7 @@ function verifyJwt(name: string): boolean | undefined {
 
 describe('Edge Function deployment settings (supabase/config.toml)', () => {
   it('finds every function', () => {
-    expect(functions.sort()).toEqual([
-      'product-metadata',
-      'public-wishlist',
-      'reservation-ownership',
-      'reservations',
-    ])
+    expect(functions.sort()).toEqual(['product-metadata', 'public-wishlist'])
   })
 
   it.each(functions)(
