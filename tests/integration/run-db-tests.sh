@@ -12,11 +12,23 @@ trap cleanup EXIT
 
 docker run -d --name "$NAME" -e POSTGRES_PASSWORD=test "$IMAGE" >/dev/null
 
-for _ in $(seq 1 60); do
-  if docker exec "$NAME" pg_isready -U postgres >/dev/null 2>&1 \
-     && docker exec "$NAME" psql -U postgres -tAc 'select 1' >/dev/null 2>&1; then break; fi
-  sleep 1
-done
+# The official image starts a temporary server to run its setup scripts, then restarts the real one.
+# pg_isready can succeed during that temporary phase, so wait for the init-complete message in the
+# container log AND a successful query. Fail loudly if it never happens (CI once hid this by carrying on).
+wait_until_ready() {
+  for _ in $(seq 1 120); do
+    if docker logs "$NAME" 2>&1 | grep -q "PostgreSQL init process complete" \
+       && docker exec "$NAME" psql -U postgres -tAc 'select 1' >/dev/null 2>&1; then
+      sleep 2 # let the final server settle, then confirm it still answers
+      docker exec "$NAME" psql -U postgres -tAc 'select 1' >/dev/null 2>&1 && return 0
+    fi
+    sleep 1
+  done
+  echo "PostgreSQL did not become ready. Last container log lines:" >&2
+  docker logs "$NAME" 2>&1 | tail -40 >&2
+  return 1
+}
+wait_until_ready
 
 run_sql() { docker exec -i "$NAME" psql -U postgres -v ON_ERROR_STOP=1 -q -f - < "$1"; }
 
